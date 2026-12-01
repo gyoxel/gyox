@@ -43,6 +43,7 @@ export const ACTIVITY_TITLES: Record<string, string> = {
   "expense:add": msg("Dépense ajoutée"),
   "expense:edit": msg("Dépense modifiée"),
   "expense:delete": msg("Dépense supprimée"),
+  "expense:stop": msg("Dépense supprimée à partir de ce mois"),
   "expense:skip": msg("Pas ce mois-ci"),
   "expense:unskip": msg("Ce mois rétabli"),
   "debt:add": msg("Dette ajoutée"),

@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { logActivity } from "@/lib/activity";
 import { snapshotRows } from "@/lib/undo";
 import { rememberPerson } from "@/lib/people-repo";
-import { deleteExpense, getDaretOfExpense, pagesGoneWithExpenses, getDepositOfExpense, getExpenseById, paymentFollowsAmount, updateExpense } from "@/lib/repository";
+import { deleteExpense, stopExpenseFrom, getDaretOfExpense, pagesGoneWithExpenses, getDepositOfExpense, getExpenseById, paymentFollowsAmount, updateExpense } from "@/lib/repository";
 import { amountLocked } from "@/lib/pay-expense";
+import { stopsInsteadOfDelete } from "@/lib/engine";
 import { monthKey, monthOfDateStr, todayMonth } from "@/lib/date";
 import { getSavingsMoveOfExpense } from "@/lib/savings-repo";
 import { getLoanOfExpense } from "@/lib/loans-repo";
@@ -64,9 +65,16 @@ export const DELETE = withBalanceGuard(async function remove(_req: NextRequest, 
   if (deposit) return NextResponse.json({ error: "Cette dépense vient d'un versement : supprime le versement." }, { status: 409 });
   if (move) return NextResponse.json({ error: "Cette dépense vient de l'épargne : supprime-la depuis l'épargne." }, { status: 409 });
   if (loan) return NextResponse.json({ error: "Cette dépense est de l'argent prêté : supprime-la depuis « Argent prêté »." }, { status: 409 });
-  const gone = await pagesGoneWithExpenses([id]);
   const before = await getExpenseById(id);
   const undoBefore = await snapshotRows({ expense: [id] });
+  // Comes back every month and began before this one: stops from this month
+  // on, the months before (paid, counted) stay.
+  if (before && stopsInsteadOfDelete(before, todayMonth())) {
+    await stopExpenseFrom(id, todayMonth());
+    await logActivity({ kind: "expense", action: "stop", name: before.name, amount: before.amount, undo: { seed: { expense: [id] }, before: undoBefore } });
+    return NextResponse.json({ ok: true, gone: [], stopped: true });
+  }
+  const gone = await pagesGoneWithExpenses([id]);
   const ok = await deleteExpense(id);
   if (!ok) return NextResponse.json({ error: "Dépense introuvable." }, { status: 404 });
   if (before) await logActivity({ kind: before.type === "credit" ? "debt" : "expense", action: "delete", name: before.name, amount: before.type === "credit" ? (before.creditInitialAmount ?? before.amount) : before.amount, detail: before.person, undo: { seed: { expense: [id] }, before: undoBefore } });
