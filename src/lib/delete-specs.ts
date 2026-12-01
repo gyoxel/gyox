@@ -4,10 +4,23 @@
 import type { DaretWithExpense, Expense, GoalDeposit, Income, Loan, SavingsMove } from "./types";
 import { categoryName, type T } from "./i18n";
 import { formatMoney } from "./utils";
+import { stopsInsteadOfDelete } from "./engine";
+import { todayMonth } from "./date";
 
 /** Deleting an expense or a credit. */
 export function expenseDelete(expense: Expense, t: T) {
   const credit = expense.type === "credit";
+  // Comes back every month, began before this one: stops from this month on.
+  if (stopsInsteadOfDelete(expense, todayMonth())) {
+    return {
+      label: t("Supprimer cette dépense"),
+      endpoint: `/api/expenses/${expense.id}`,
+      title: t("Supprimer cette dépense ?"),
+      description: t("« {name} » s'arrête à partir de ce mois-ci : ce mois et les suivants sont retirés. Les mois passés, déjà payés, restent dans ton solde, ton bilan et tes statistiques.", { name: expense.name }),
+      success: t("Dépense supprimée à partir de ce mois-ci."),
+      fallback: "/budget",
+    };
+  }
   return {
     label: credit ? t("Supprimer cette dette") : t("Supprimer cette dépense"),
     endpoint: `/api/expenses/${expense.id}`,

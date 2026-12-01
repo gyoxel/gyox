@@ -34,6 +34,16 @@ function customAmountFor(expense: Expense, key: string): number | null {
 }
 
 /**
+ * Deleting an expense that comes back every month and began before `current`:
+ * it stops from `current` on instead — the months before, paid and counted,
+ * stay (in the Solde, the bilan, the history). A debt, a one-off expense or
+ * one that began this month is deleted.
+ */
+export function stopsInsteadOfDelete(expense: Pick<Expense, "type" | "frequency" | "startDate">, current: MonthId): boolean {
+  return expense.type !== "credit" && expense.frequency === "monthly" && compareMonths(monthOfDateStr(expense.startDate), current) < 0;
+}
+
+/**
  * « Pas ce mois-ci »: a month set to 0 DH. Any other expense: nothing that
  * month. A credit: no installment that month — the next ones and its end
  * move a month later.

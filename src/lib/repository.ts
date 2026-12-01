@@ -10,6 +10,7 @@ import { getActivities } from "./activity";
 import { getIncomeCategories } from "./income-categories-repo";
 import { stopMonthlyExpense } from "./monthly-repo";
 import { amountChange } from "./amount-change";
+import { addMonths, monthKey, type MonthId } from "./date";
 import type { Category, Daret, DaretWithExpense, Expense, ExpenseInput, Payment, Settings, Goal, GoalDeposit, GoalIdea, DayNote, DepositSource, SalaryAdvance, Income, PaymentMethod, SalaryReceipt, WalletOp, SavingsMove, Loan, LoanRepayment } from "./types";
 
 /** Names the app gave before Crédits / Prêts became Dettes / Argent prêté
@@ -205,6 +206,30 @@ export async function pagesGoneWithExpenses(ids: string[]): Promise<string[]> {
     ...moves.map((m) => `/epargne/${m.id}`),
     ...loans.map((l) => `/prets/${l.id}`),
   ];
+}
+
+/**
+ * An expense that comes back every month, stopped from `from` on: it ends
+ * the month before; its payments of that month and after go (with any
+ * month set to its own amount). The months before stay as they were.
+ */
+export async function stopExpenseFrom(id: string, from: MonthId): Promise<boolean> {
+  const existing = await getExpenseById(id);
+  if (!existing) return false;
+  const key = monthKey(from);
+  const months = Object.fromEntries(Object.entries(existing.monthAmounts ?? {}).filter(([k]) => k < key));
+  const end = addMonths(from, -1);
+  await prisma.payment.deleteMany({ where: { expenseId: id, OR: [{ monthKey: { gte: key } }, { monthKey: null, paidAt: { gte: `${key}-01` } }] } });
+  await prisma.expense.updateMany({
+    where: { id },
+    data: {
+      type: "temporary",
+      endDate: `${monthKey(end)}-${String(new Date(end.year, end.month, 0).getDate()).padStart(2, "0")}`,
+      monthAmounts: Object.keys(months).length > 0 ? months : Prisma.DbNull,
+      updatedAt: new Date().toISOString(),
+    },
+  });
+  return true;
 }
 
 export async function deleteExpense(id: string): Promise<boolean> {
