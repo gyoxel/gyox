@@ -14,6 +14,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
   const parsed = incomeInputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const income = await createIncome(parsed.data);
-  await logActivity({ kind: "income", action: "add", name: income.name, amount: income.amount, detail: income.method });
+  await logActivity({ kind: "income", action: "add", name: income.name, amount: income.amount, detail: income.method, undo: { seed: { income: [income.id] } } });
   return NextResponse.json(income, { status: 201 });
 });

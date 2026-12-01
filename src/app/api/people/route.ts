@@ -14,6 +14,6 @@ export async function POST(req: NextRequest) {
   const parsed = nameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const person = await addPerson(parsed.data.name);
-  await logActivity({ kind: "person", action: "add", name: person.name });
+  await logActivity({ kind: "person", action: "add", name: person.name, undo: { seed: { person: [person.id] } } });
   return NextResponse.json(person, { status: 201 });
 }

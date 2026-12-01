@@ -147,6 +147,21 @@ const backupSchema = z.object({
     .array(z.object({ id: z.string().min(1), name: z.string().min(1), emoji: z.string().min(1), position: z.number().int() }))
     .optional(),
   people: z.array(z.object({ id: z.string().min(1), name: z.string().min(1), position: z.number().int() })).optional(),
+  activities: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        at: z.string(),
+        kind: z.string(),
+        action: z.string(),
+        name: z.string(),
+        amount: z.number().nullable(),
+        detail: z.string().nullable(),
+        undoneAt: z.string().nullable().default(null),
+      }),
+    )
+    .max(500)
+    .optional(),
   savingsMoves: z
     .array(
       z.object({

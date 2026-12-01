@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logActivity } from "@/lib/activity";
+import { snapshotRows } from "@/lib/undo";
 import { z } from "zod";
 import { addGoalDeposit, getAllPayments, getGoalById } from "@/lib/repository";
 import { getAllSavingsMoves } from "@/lib/savings-repo";
@@ -39,6 +40,7 @@ export const POST = withBalanceGuard(async function post(req: NextRequest, { par
       return NextResponse.json({ error: `Il n'y a que ${formatMoney(available)} dans l'épargne.` }, { status: 400 });
     }
   }
+  const undoBefore = await snapshotRows({ goal: [id] });
   const deposit = await addGoalDeposit(id, {
     name: name || "Versement",
     amount,
@@ -46,6 +48,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest, { par
     method,
     monthly: monthly && (method === "cash" || method === "card"),
   });
-  if (deposit) await logActivity({ kind: "deposit", action: "add", name: (await getGoalById(id))?.name ?? name ?? "", amount, detail: method });
+  if (deposit) await logActivity({ kind: "deposit", action: "add", name: (await getGoalById(id))?.name ?? name ?? "", amount, detail: method, undo: { seed: { goal: [id] }, before: undoBefore } });
   return NextResponse.json(deposit, { status: 201 });
 });

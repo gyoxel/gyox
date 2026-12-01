@@ -6,6 +6,7 @@ import { defaultSettings } from "./user-defaults";
 import { getAllSavingsMoves } from "./savings-repo";
 import { getAllLoanRepayments, getAllLoans } from "./loans-repo";
 import { getPeople, type Person } from "./people-repo";
+import { getActivities } from "./activity";
 import { getIncomeCategories } from "./income-categories-repo";
 import { stopMonthlyExpense } from "./monthly-repo";
 import { amountChange } from "./amount-change";
@@ -280,6 +281,8 @@ export interface BackupData {
   loans?: (Omit<Loan, "repayments"> & { repayments?: undefined })[];
   loanRepayments?: LoanRepayment[];
   people?: Person[];
+  /** Historique's lines (without what « Annuler » needs: ids change on import). */
+  activities?: { id: string; at: string; kind: string; action: string; name: string; amount: number | null; detail: string | null; undoneAt: string | null }[];
 }
 
 export async function exportData(): Promise<BackupData> {
@@ -313,6 +316,7 @@ export async function exportData(): Promise<BackupData> {
     loans: (await getAllLoans()).map((loan) => ({ ...loan, repayments: undefined })),
     loanRepayments: await getAllLoanRepayments(),
     people: await getPeople(),
+    activities: (await getActivities()).map(({ id, at, kind, action, name, amount, detail, undoneAt }) => ({ id, at, kind, action, name, amount, detail, undoneAt })),
   };
 }
 
@@ -484,6 +488,13 @@ export async function importData(backup: BackupData): Promise<void> {
               .filter((r) => loanIds.has(r.loanId))
               .map((r) => ({ ...r, incomeId: known(r.incomeId, incomeIds) })),
           }),
+        ]
+      : []),
+    ...(data.activities
+      ? [
+          prisma.activity.deleteMany({}),
+          // New ids; « Annuler » doesn't come back (what it pointed at has new ids).
+          prisma.activity.createMany({ data: data.activities.map((a) => ({ ...a, id: randomUUID() })) }),
         ]
       : []),
     ...(data.people

@@ -15,6 +15,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
   const goal = await createGoal(parsed.data);
-  await logActivity({ kind: "goal", action: "add", name: goal.name, amount: goal.targetAmount });
+  await logActivity({ kind: "goal", action: "add", name: goal.name, amount: goal.targetAmount, undo: { seed: { goal: [goal.id] } } });
   return NextResponse.json(goal, { status: 201 });
 });

@@ -20,6 +20,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
   }
 
   const daret = await createDaret({ name, amount, members, ...dates, turnMonth });
-  await logActivity({ kind: "daret", action: "add", name, amount });
+  await logActivity({ kind: "daret", action: "add", name, amount, undo: { seed: { daret: [daret.id] } } });
   return NextResponse.json(daret, { status: 201 });
 });

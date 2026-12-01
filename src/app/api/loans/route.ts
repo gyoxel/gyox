@@ -18,6 +18,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
   if (typeof input === "string") return NextResponse.json({ error: input }, { status: 400 });
   if (input.person) await rememberPerson(input.person);
   const loan = await createLoan(input);
-  await logActivity({ kind: "loan", action: "add", name: loan.name, amount: loan.amount, detail: loan.person });
+  await logActivity({ kind: "loan", action: "add", name: loan.name, amount: loan.amount, detail: loan.person, undo: { seed: { loan: [loan.id] } } });
   return NextResponse.json(loan, { status: 201 });
 });

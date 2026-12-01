@@ -37,6 +37,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
     date: date ?? todayDateStr(),
     monthly: kind === "in" && monthly,
   });
-  if (kind !== "existing") await logActivity({ kind: "savings", action: kind === "out" ? "take" : "add", name: note || "Épargne", amount, detail: method });
+  if (kind !== "existing") await logActivity({ kind: "savings", action: kind === "out" ? "take" : "add", name: note || "Épargne", amount, detail: method, undo: { seed: { savingsMove: [move.id] } } });
   return NextResponse.json(move, { status: 201 });
 });

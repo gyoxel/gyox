@@ -6,14 +6,29 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma";
 import type { Activity, ActivityAction, ActivityKind } from "./activity-titles";
+import { Prisma } from "@prisma/client";
+import { undoData, type UndoRows, type UndoSeed } from "./undo";
 
 export type { Activity, ActivityAction, ActivityKind };
 
 export const ACTIVITY_KEEP = 60;
 
-/** Records what was just done (errors are swallowed: the action itself succeeded). */
-export async function logActivity(a: { kind: ActivityKind; action: ActivityAction; name: string; amount?: number | null; detail?: string | null }): Promise<void> {
+/**
+ * Records what was just done (errors are swallowed: the action itself
+ * succeeded). `undo`: what it touched — `seed`, the ids it's about (known
+ * after an add), `before`, those rows read before it (snapshotRows) — so it
+ * can be taken back from the Historique.
+ */
+export async function logActivity(a: {
+  kind: ActivityKind;
+  action: ActivityAction;
+  name: string;
+  amount?: number | null;
+  detail?: string | null;
+  undo?: { seed: UndoSeed; before?: UndoRows };
+}): Promise<void> {
   try {
+    const undo = a.undo ? await undoData(a.undo.seed, a.undo.before) : null;
     await prisma.activity.create({
       data: {
         id: randomUUID(),
@@ -23,6 +38,7 @@ export async function logActivity(a: { kind: ActivityKind; action: ActivityActio
         name: a.name.trim() || "—",
         amount: a.amount == null || !Number.isFinite(a.amount) ? null : Math.round(a.amount * 100) / 100,
         detail: a.detail?.trim() || null,
+        undo: undo ? (undo as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
       },
     });
     const old = await prisma.activity.findMany({ orderBy: { at: "desc" }, skip: ACTIVITY_KEEP, select: { id: true } });
@@ -34,5 +50,15 @@ export async function logActivity(a: { kind: ActivityKind; action: ActivityActio
 
 export async function getActivities(): Promise<Activity[]> {
   const rows = await prisma.activity.findMany({ orderBy: { at: "desc" }, take: ACTIVITY_KEEP });
-  return rows.map(({ id, at, kind, action, name, amount, detail }) => ({ id, at, kind: kind as ActivityKind, action: action as ActivityAction, name, amount, detail }));
+  return rows.map(({ id, at, kind, action, name, amount, detail, undo, undoneAt }) => ({
+    id,
+    at,
+    kind: kind as ActivityKind,
+    action: action as ActivityAction,
+    name,
+    amount,
+    detail,
+    canUndo: undo != null && !undoneAt,
+    undoneAt,
+  }));
 }
