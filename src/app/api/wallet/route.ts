@@ -43,6 +43,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
     amount: Math.round(op.amount * 100) / 100,
     note: op.note || null,
   });
-  await logActivity({ kind: op.kind, action: "add", name: op.note || (op.kind === "transfer" ? (op.toAccount === "card" ? "Versement sur la carte" : "Retrait en espèces") : "Ajustement du solde"), amount: op.amount, detail: op.toAccount });
+  await logActivity({ kind: op.kind, action: "add", name: op.note || (op.kind === "transfer" ? (op.toAccount === "card" ? "Versement sur la carte" : "Retrait en espèces") : "Ajustement du solde"), amount: op.amount, detail: op.toAccount, undo: { seed: { walletOp: [created.id] } } });
   return NextResponse.json(created, { status: 201 });
 });

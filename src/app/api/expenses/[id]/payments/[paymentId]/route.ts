@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { logActivity } from "@/lib/activity";
+import { snapshotRows } from "@/lib/undo";
 import { z } from "zod";
 import { todayMonth } from "@/lib/date";
 import { getCreditRealState } from "@/lib/engine";
@@ -36,9 +37,10 @@ export const PATCH = withBalanceGuard(async function patch(req: NextRequest, { p
     }
   }
 
+  const undoBefore = await snapshotRows({ expense: [id] });
   const updated = await updatePaymentPart(id, paymentId, { amountPaid: amount, method: parsed.data.method });
   if (!updated) return NextResponse.json({ error: "Paiement introuvable." }, { status: 404 });
-  await logActivity({ kind: "payment", action: "edit", name: expense.name, amount, detail: parsed.data.method });
+  await logActivity({ kind: "payment", action: "edit", name: expense.name, amount, detail: parsed.data.method, undo: { seed: { expense: [id] }, before: undoBefore } });
   return NextResponse.json(updated);
 });
 
@@ -47,8 +49,9 @@ export const DELETE = withBalanceGuard(async function remove(_req: NextRequest, 
   const { id, paymentId } = await params;
   const [expense, payments] = await Promise.all([getExpenseById(id), getPaymentsForExpense(id)]);
   const part = payments.find((p) => p.id === paymentId);
+  const undoBefore = await snapshotRows({ expense: [id] });
   const ok = await deletePaymentPart(id, paymentId);
   if (!ok) return NextResponse.json({ error: "Paiement introuvable." }, { status: 404 });
-  if (expense) await logActivity({ kind: "payment", action: "unpay", name: expense.name, amount: part?.amountPaid ?? null, detail: part?.method ?? null });
+  if (expense) await logActivity({ kind: "payment", action: "unpay", name: expense.name, amount: part?.amountPaid ?? null, detail: part?.method ?? null, undo: { seed: { expense: [id] }, before: undoBefore } });
   return NextResponse.json({ ok: true });
 });

@@ -32,6 +32,10 @@ export interface Activity {
   name: string;
   amount: number | null;
   detail: string | null;
+  /** Can be taken back (swipe → Annuler). */
+  canUndo: boolean;
+  /** Taken back (ISO), or null. */
+  undoneAt: string | null;
 }
 
 /** What a line says, in French (translated where shown): « Dépense ajoutée »… */

@@ -11,6 +11,6 @@ export async function POST(req: NextRequest) {
   const parsed = categoryInputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const category = await createCategory(parsed.data);
-  await logActivity({ kind: "category", action: "add", name: category.name });
+  await logActivity({ kind: "category", action: "add", name: category.name, undo: { seed: { category: [category.id] } } });
   return NextResponse.json(category, { status: 201 });
 }

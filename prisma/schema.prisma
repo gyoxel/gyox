@@ -532,6 +532,11 @@ model Activity {
   amount Float?
   /// A word more (cash / card, a person…).
   detail String?
+  /// How to take it back (Historique → swipe → Annuler): the rows it
+  /// touched, before and after (lib/undo.ts). None: can't be undone.
+  undo     Json?
+  /// Taken back (ISO timestamp).
+  undoneAt String?
 
   userId String @default("")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)

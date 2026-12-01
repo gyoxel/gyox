@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { logActivity } from "@/lib/activity";
+import { snapshotRows } from "@/lib/undo";
 import { z } from "zod";
 import { cancelRepayment, getLoan, updateRepayment } from "@/lib/loans-repo";
 import { loanState } from "@/lib/loans";
@@ -24,8 +25,9 @@ export const PATCH = withBalanceGuard(async function patch(req: NextRequest, { p
   if (amount > max + 0.005) {
     return NextResponse.json({ error: `Il ne reste que ${formatMoney(max)} à te rendre.` }, { status: 400 });
   }
+  const undoBefore = await snapshotRows({ loan: [id] });
   const repayment = await updateRepayment(id, repaymentId, { amount, method: parsed.data.method });
-  await logActivity({ kind: "repayment", action: "edit", name: loan.person || loan.name, amount, detail: parsed.data.method });
+  await logActivity({ kind: "repayment", action: "edit", name: loan.person || loan.name, amount, detail: parsed.data.method, undo: { seed: { loan: [id] }, before: undoBefore } });
   return NextResponse.json(repayment);
 });
 
@@ -34,8 +36,9 @@ export const DELETE = withBalanceGuard(async function remove(_req: NextRequest, 
   const { id, repaymentId } = await params;
   const loan = await getLoan(id);
   const back = loan?.repayments.find((r) => r.id === repaymentId);
+  const undoBefore = await snapshotRows({ loan: [id] });
   const ok = await cancelRepayment(id, repaymentId);
   if (!ok) return NextResponse.json({ error: "Remboursement introuvable." }, { status: 404 });
-  if (loan) await logActivity({ kind: "repayment", action: "delete", name: loan.person || loan.name, amount: back?.amount ?? null, detail: back?.method ?? null });
+  if (loan) await logActivity({ kind: "repayment", action: "delete", name: loan.person || loan.name, amount: back?.amount ?? null, detail: back?.method ?? null, undo: { seed: { loan: [id] }, before: undoBefore } });
   return NextResponse.json({ ok: true });
 });

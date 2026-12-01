@@ -41,6 +41,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
     const result = await payExpense(expense.id, extras.data.paid.monthKey, extras.data.paid.method);
     if ("error" in result) problems.push("paid");
   }
-  await logActivity({ kind: expense.type === "credit" ? "debt" : "expense", action: "add", name: expense.name, amount: expense.type === "credit" ? (expense.creditInitialAmount ?? expense.amount) : expense.amount, detail: expense.person });
+  await logActivity({ kind: expense.type === "credit" ? "debt" : "expense", action: "add", name: expense.name, amount: expense.type === "credit" ? (expense.creditInitialAmount ?? expense.amount) : expense.amount, detail: expense.person, undo: { seed: { expense: [expense.id] } } });
   return NextResponse.json({ ...expense, problems }, { status: 201 });
 });

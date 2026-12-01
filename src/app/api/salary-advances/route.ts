@@ -20,6 +20,6 @@ export const POST = withBalanceGuard(async function post(req: NextRequest) {
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const advance = await createSalaryAdvance(parsed.data);
-  await logActivity({ kind: "advance", action: "add", name: "Avance sur salaire", amount: advance.amount, detail: advance.method });
+  await logActivity({ kind: "advance", action: "add", name: "Avance sur salaire", amount: advance.amount, detail: advance.method, undo: { seed: { salaryAdvance: [advance.id] } } });
   return NextResponse.json(advance, { status: 201 });
 });
